@@ -1,0 +1,10 @@
+# Fichiers système et temporaires
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+
+# Dossiers de dépendances ou build (si ajoutés plus tard)
+node_modules/
+dist/
+build/
