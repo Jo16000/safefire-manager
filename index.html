@@ -15,16 +15,7 @@
   <!-- Feuille de style externe -->
   <link rel="stylesheet" href="./css/style.css">
 
-  <!-- ANIMATION 3D FLUIDE -->
   <style>
-    @keyframes spin3D {
-      0% { transform: perspective(600px) rotateY(0deg); }
-      100% { transform: perspective(600px) rotateY(360deg); }
-    }
-    .animate-spin-3d {
-      animation: spin3D 8s linear infinite;
-      transform-style: preserve-3d;
-    }
     @media print {
       body {
         height: auto !important;
@@ -55,7 +46,7 @@
             <h1 class="font-bold text-lg tracking-wide group-hover:text-red-400 transition">SafeFire</h1>
             <span class="bg-red-500/20 text-red-400 text-[10px] font-semibold px-2 py-0.5 rounded-full border border-red-500/30">Multi-Sites</span>
           </div>
-          <p class="text-xs text-slate-400">Système de Gestion de Maintenance</p>
+          <p class="text-xs text-slate-400">Suivi de parc extincteurs • NF S61-919</p>
         </div>
       </button>
 
@@ -97,246 +88,99 @@
     </div>
   </header>
 
-  <!-- MAIN CONTENT : marges réduites pour limiter le blanc extérieur -->
-  <main class="flex-1 min-h-0 overflow-y-auto w-full px-2.5 md:px-4 py-1.5 flex flex-col">
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 min-h-0 overflow-y-auto w-full px-3 md:px-5 py-2 flex flex-col">
 
-    <!-- ONGLET 1 : ACCUEIL PRO (BLOC ÉTENDU ET AÉRÉ À L'INTÉRIEUR) -->
-    <div id="view-home" class="tab-content w-full flex-1 min-h-0 flex flex-col justify-between gap-3.5 bg-slate-900 text-white p-4 md:p-5 rounded-3xl border border-slate-800 shadow-2xl">
+    <!-- ONGLET 1 : ACCUEIL (RÉSUMÉ DU LOGICIEL) -->
+    <div id="view-home" class="tab-content w-full flex flex-col gap-4 bg-slate-900 text-white p-4 md:p-6 rounded-3xl border border-slate-800 shadow-2xl">
 
-      <!-- HERO SECTION -->
-      <div class="relative overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 rounded-2xl p-5 md:p-7 text-white shadow-xl border border-slate-800 w-full flex-1 flex items-center">
-        <div class="absolute -right-20 -top-20 w-80 h-80 bg-red-600/15 rounded-full blur-3xl pointer-events-none"></div>
-        <div class="absolute -left-20 -bottom-20 w-80 h-80 bg-blue-600/10 rounded-full blur-3xl pointer-events-none"></div>
+      <!-- En-tête résumé + raccourcis -->
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+        <div>
+          <span id="home-stats-scope-title" class="text-[11px] font-bold text-red-400 uppercase tracking-wider">
+            Résumé du Parc
+          </span>
+          <h2 class="text-xl md:text-2xl font-black text-white mt-0.5">
+            Vue d'ensemble des sites et équipements
+          </h2>
+        </div>
 
-        <div class="relative z-10 w-full grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
-
-          <!-- Colonne 1 : Texte principal + Infos situation système (6 colonnes) -->
-          <div class="lg:col-span-6 space-y-3.5 text-center lg:text-left">
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-500/10 border border-red-500/30 text-red-400 text-[11px] font-semibold">
-              <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Application Web Progressive (PWA) • Conforme Norme NF EN 3
-            </div>
-            <h2 class="text-2xl md:text-3xl lg:text-[36px] font-black tracking-tight text-white leading-tight">
-              Solution Intelligente de Gestion et d'Audit de <span class="text-red-500">Parcs d'Extincteurs</span>
-            </h2>
-            <p class="text-slate-200 text-xs md:text-sm leading-relaxed">
-              Plateforme SaaS professionnelle de pointe dédiée aux techniciens de maintenance, auditeurs et responsables de sécurité incendie. SafeFire centralise la gestion de vos parcs multi-sites, automatise le suivi des contrôles réglementaires obligatoires et garantit une traçabilité totale de vos installations critiques.
-            </p>
-            <p class="text-slate-300 text-xs leading-relaxed hidden xl:block">
-              Profitez d'un outil cross-device ultra-performant : générez vos planches d'étiquettes QR normalisées depuis votre poste, puis réalisez vos tournées d'inspection sur le terrain via smartphone. Le stockage local sécurisé assure une disponibilité instantanée, même hors connexion.
-            </p>
-
-            <!-- BARRE D'INFOS & SITUATION SYSTÈME -->
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
-              <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
-                <div class="text-left">
-                  <span class="block text-[9px] text-slate-400 uppercase font-semibold">Base Locale</span>
-                  <span class="text-[11px] font-bold text-slate-200">Opérationnelle (Offline)</span>
-                </div>
-              </div>
-              <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 flex items-center gap-2">
-                <i data-lucide="calendar-check" class="w-3.5 h-3.5 text-blue-400 shrink-0"></i>
-                <div class="text-left">
-                  <span class="block text-[9px] text-slate-400 uppercase font-semibold">Cycle Audit</span>
-                  <span class="text-[11px] font-bold text-slate-200">Annuel (365j)</span>
-                </div>
-              </div>
-              <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 flex items-center gap-2">
-                <i data-lucide="qr-code" class="w-3.5 h-3.5 text-red-400 shrink-0"></i>
-                <div class="text-left">
-                  <span class="block text-[9px] text-slate-400 uppercase font-semibold">Traçabilité</span>
-                  <span class="text-[11px] font-bold text-slate-200">Scan Caméra Direct</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Boutons d'action -->
-            <div class="pt-1 flex flex-wrap justify-center lg:justify-start gap-2.5">
-              <button type="button" onclick="switchTab('dashboard')" class="bg-red-600 hover:bg-red-700 text-white font-bold px-5 py-2.5 rounded-xl shadow-lg shadow-red-600/30 transition text-xs flex items-center gap-2 group">
-                <i data-lucide="layout-dashboard" class="w-4 h-4 group-hover:scale-110 transition-transform"></i> Ouvrir le Tableau de Bord
-              </button>
-              <button type="button" onclick="switchTab('print')" class="bg-slate-800/90 hover:bg-slate-700 text-slate-200 hover:text-white font-semibold px-5 py-2.5 rounded-xl transition text-xs flex items-center gap-2 border border-slate-700">
-                <i data-lucide="printer" class="w-4 h-4"></i> Imprimer les QR Codes
-              </button>
-            </div>
-          </div>
-
-          <!-- Colonne 2 : Logo 3D Animé au centre (2 colonnes) -->
-          <div class="lg:col-span-2 flex justify-center">
-            <div class="bg-slate-950/90 backdrop-blur-md p-4 rounded-2xl border border-slate-800 text-center shadow-xl flex flex-col items-center justify-center w-36 h-48 relative">
-              <div class="absolute inset-0 bg-red-600/5 rounded-2xl blur-lg"></div>
-              <div class="relative z-10 w-14 h-14 mb-2 flex items-center justify-center bg-slate-900 rounded-xl border border-slate-800 shadow-inner">
-                <i data-lucide="flame" class="w-8 h-8 text-red-500 animate-spin-3d"></i>
-              </div>
-              <span class="relative z-10 text-xs font-bold text-white">SafeFire</span>
-              <span class="relative z-10 text-[10px] text-red-500 font-mono">NF EN 3</span>
-              <span class="relative z-10 mt-1.5 px-2 py-0.5 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded-full text-[9px] font-semibold">Système Actif</span>
-            </div>
-          </div>
-
-          <!-- Colonne 3 : Statistiques (4 colonnes) -->
-          <div class="lg:col-span-4 flex flex-col gap-2.5 justify-center">
-            <div class="flex items-center justify-between px-1">
-              <span id="home-stats-scope-title" class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 text-red-500"></i> Situation Globale du Parc
-              </span>
-              <span class="text-[10px] text-slate-500 font-mono">Temps réel</span>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2.5">
-              <div class="bg-slate-950/90 backdrop-blur-md p-3.5 rounded-xl border border-slate-800 shadow-inner flex flex-col justify-between">
-                <div class="flex items-center justify-between mb-1">
-                  <div class="bg-red-500/10 p-1.5 rounded-lg text-red-500">
-                    <i data-lucide="fire-extinguisher" class="w-4 h-4"></i>
-                  </div>
-                  <span class="text-[9px] text-slate-500 font-semibold">TOTAL</span>
-                </div>
-                <div>
-                  <span class="block text-xl font-black text-white leading-none" id="home-stat-total">0</span>
-                  <span class="text-[10px] text-slate-400 font-medium block mt-1">Équipements</span>
-                </div>
-              </div>
-
-              <div class="bg-slate-950/90 backdrop-blur-md p-3.5 rounded-xl border border-slate-800 shadow-inner flex flex-col justify-between">
-                <div class="flex items-center justify-between mb-1">
-                  <div class="bg-blue-500/10 p-1.5 rounded-lg text-blue-400">
-                    <i data-lucide="building-2" class="w-4 h-4"></i>
-                  </div>
-                  <span class="text-[9px] text-slate-500 font-semibold">SITES</span>
-                </div>
-                <div>
-                  <span class="block text-xl font-black text-white leading-none" id="home-stat-companies">0</span>
-                  <span class="text-[10px] text-slate-400 font-medium block mt-1">Entreprises accessibles</span>
-                </div>
-              </div>
-
-              <div class="bg-slate-950/90 backdrop-blur-md p-3.5 rounded-xl border border-slate-800 shadow-inner flex flex-col justify-between">
-                <div class="flex items-center justify-between mb-1">
-                  <div class="bg-emerald-500/10 p-1.5 rounded-lg text-emerald-400">
-                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-                  </div>
-                  <span class="text-[9px] text-emerald-500/80 font-semibold">OK</span>
-                </div>
-                <div>
-                  <span class="block text-xl font-black text-emerald-400 leading-none" id="home-stat-conforme">0</span>
-                  <span class="text-[10px] text-slate-400 font-medium block mt-1">Conformes NF</span>
-                </div>
-              </div>
-
-              <div class="bg-slate-950/90 backdrop-blur-md p-3.5 rounded-xl border border-slate-800 shadow-inner flex flex-col justify-between">
-                <div class="flex items-center justify-between mb-1">
-                  <div class="bg-amber-500/10 p-1.5 rounded-lg text-amber-400">
-                    <i data-lucide="alert-triangle" class="w-4 h-4"></i>
-                  </div>
-                  <span class="text-[9px] text-amber-500/80 font-semibold">SUIVI</span>
-                </div>
-                <div>
-                  <span class="block text-xl font-black text-amber-400 leading-none" id="home-stat-alertes">0</span>
-                  <span class="text-[10px] text-slate-400 font-medium block mt-1">À vérifier / Urgents</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="bg-slate-950/70 border border-slate-800/80 rounded-xl px-3 py-2 flex items-center justify-between text-[11px]">
-              <span class="text-slate-400 flex items-center gap-1.5">
-                <i data-lucide="info" class="w-3.5 h-3.5 text-red-500"></i> Dernier contrôle :
-              </span>
-              <span class="font-semibold text-slate-200" id="home-last-check">Aujourd'hui</span>
-            </div>
-          </div>
-
+        <div class="flex items-center gap-2 flex-wrap">
+          <button type="button" onclick="switchTab('dashboard')" class="bg-red-600 hover:bg-red-700 text-white font-bold px-4 py-2 rounded-xl text-xs transition flex items-center gap-1.5">
+            <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i> Tableau de bord
+          </button>
+          <button type="button" onclick="switchTab('scan')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold px-4 py-2 rounded-xl text-xs border border-slate-700 transition flex items-center gap-1.5">
+            <i data-lucide="scan-line" class="w-3.5 h-3.5"></i> Scanner
+          </button>
+          <button type="button" onclick="switchTab('print')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold px-4 py-2 rounded-xl text-xs border border-slate-700 transition flex items-center gap-1.5">
+            <i data-lucide="printer" class="w-3.5 h-3.5"></i> Planche QR
+          </button>
         </div>
       </div>
 
-      <!-- ENCADRÉ VISUEL MÉTIER -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center bg-slate-950 rounded-2xl border border-slate-800 overflow-hidden shadow-lg shrink-0">
-        <div class="lg:col-span-5 relative h-36 md:h-40 overflow-hidden">
-          <img
-            src="./images/Service-extincteur.webp"
-            alt="Technicien de maintenance incendie contrôlant des extincteurs sur tablette"
-            class="w-full h-full object-cover object-center"
-          >
-          <div class="absolute inset-0 bg-gradient-to-r from-slate-950/30 via-transparent to-slate-950"></div>
-          <span class="absolute top-2.5 left-2.5 bg-slate-950/85 backdrop-blur-sm text-red-400 border border-red-500/30 text-[10px] font-bold px-2.5 py-0.5 rounded-full">
-            Intervention Terrain
-          </span>
+      <!-- 4 Compteurs clés -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800">
+          <span class="text-[11px] text-slate-400 font-semibold uppercase">Équipements</span>
+          <p class="text-2xl font-black text-white mt-1" id="home-stat-total">0</p>
+        </div>
+        <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800">
+          <span class="text-[11px] text-slate-400 font-semibold uppercase">Sites / Entreprises</span>
+          <p class="text-2xl font-black text-white mt-1" id="home-stat-companies">0</p>
+        </div>
+        <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800">
+          <span class="text-[11px] text-emerald-400 font-semibold uppercase">Conformes</span>
+          <p class="text-2xl font-black text-emerald-400 mt-1" id="home-stat-conforme">0</p>
+        </div>
+        <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800">
+          <span class="text-[11px] text-amber-400 font-semibold uppercase">À vérifier / Urgents</span>
+          <p class="text-2xl font-black text-amber-400 mt-1" id="home-stat-alertes">0</p>
+          <span class="block text-[10px] text-slate-500 mt-1">Dernier contrôle : <strong class="text-slate-300" id="home-last-check">-</strong></span>
+        </div>
+      </div>
+
+      <!-- Résumé détaillé : Sites + Équipements à surveiller -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+        <!-- Liste des sites accessibles -->
+        <div class="lg:col-span-5 bg-slate-950 rounded-2xl border border-slate-800 p-4 flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+              <i data-lucide="building-2" class="w-4 h-4 text-red-400"></i> Sites enregistrés
+            </h3>
+            <span class="text-[11px] text-slate-500">Clic = ouvrir le site</span>
+          </div>
+          <div id="home-sites-summary" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+            <!-- Injecté par JS -->
+          </div>
         </div>
 
-        <div class="lg:col-span-7 px-5 py-3.5 md:px-6 md:py-4 space-y-2 text-left">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-red-400">
-            Suivi opérationnel • Norme NF EN 3
-          </span>
-          <h3 class="text-lg md:text-xl font-black text-white leading-snug">
-            Du contrôle atelier à la traçabilité complète sur site
+        <!-- Équipements urgents / à vérifier / échéances proches -->
+        <div class="lg:col-span-7 bg-slate-950 rounded-2xl border border-slate-800 p-4 flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+              <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-400"></i> Équipements à traiter ou échéances proches
+            </h3>
+            <span class="text-[11px] text-slate-500">Clic = ouvrir la fiche</span>
+          </div>
+          <div id="home-alerts-summary" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+            <!-- Injecté par JS -->
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Derniers commentaires techniques -->
+      <div class="bg-slate-950 rounded-2xl border border-slate-800 p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+            <i data-lucide="message-square-text" class="w-4 h-4 text-red-400"></i> Derniers commentaires terrain
           </h3>
-          <p class="text-xs text-slate-300 leading-relaxed">
-            Centralisez l'état de chaque appareil, ses dates de vérification annuelle, ses photos d'environnement et vos observations techniques depuis un seul poste ou sur tablette lors de vos tournées.
-          </p>
-          <div class="pt-1 flex flex-wrap gap-2.5">
-            <button type="button" onclick="switchTab('scan')" class="bg-red-600 hover:bg-red-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs transition flex items-center gap-1.5">
-              <i data-lucide="scan-line" class="w-3.5 h-3.5"></i> Lancer un contrôle terrain
-            </button>
-            <button type="button" onclick="switchTab('dashboard')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold px-3.5 py-2 rounded-xl text-xs border border-slate-700 transition flex items-center gap-1.5">
-              <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i> Voir le parc actif
-            </button>
-          </div>
+          <span class="text-[11px] text-slate-500">Clic = ouvrir la fiche</span>
         </div>
-      </div>
-
-      <!-- SECTION 3 CARTES DU BAS -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 w-full shrink-0">
-
-        <div onclick="openFeatureModal('multi')" class="bg-slate-950 p-4 rounded-2xl border border-slate-800 shadow-lg hover:shadow-red-500/10 hover:border-red-500/50 transition-all space-y-2.5 group cursor-pointer relative overflow-hidden flex flex-col justify-between">
-          <div>
-            <div class="flex items-center gap-2.5 mb-1.5">
-              <div class="w-8 h-8 rounded-lg bg-red-500/10 text-red-500 flex items-center justify-center font-bold group-hover:bg-red-600 group-hover:text-white transition-colors shrink-0">
-                <i data-lucide="layers" class="w-4 h-4"></i>
-              </div>
-              <h3 class="font-bold text-white text-xs md:text-sm group-hover:text-red-400 transition-colors">
-                Architecture Multi-Entreprises &amp; Sites
-              </h3>
-            </div>
-            <p class="text-[11px] text-slate-300 leading-relaxed line-clamp-2">
-              Compartimentez rigoureusement les parcs de vos différents clients. Chaque site dispose d'une gestion totalement isolée et sécurisée.
-            </p>
-          </div>
-          <span class="text-[11px] font-semibold text-red-500 group-hover:underline inline-flex items-center gap-1">En savoir plus &rarr;</span>
+        <div id="home-comments-summary" class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          <!-- Injecté par JS -->
         </div>
-
-        <div onclick="openFeatureModal('gateway')" class="bg-slate-950 p-4 rounded-2xl border border-slate-800 shadow-lg hover:shadow-red-500/10 hover:border-red-500/50 transition-all space-y-2.5 group cursor-pointer relative overflow-hidden flex flex-col justify-between">
-          <div>
-            <div class="flex items-center gap-2.5 mb-1.5">
-              <div class="w-8 h-8 rounded-lg bg-red-500/10 text-red-500 flex items-center justify-center font-bold group-hover:bg-red-600 group-hover:text-white transition-colors shrink-0">
-                <i data-lucide="smartphone" class="w-4 h-4"></i>
-              </div>
-              <h3 class="font-bold text-white text-xs md:text-sm group-hover:text-red-400 transition-colors">
-                Passerelle PC / Mobile &amp; Cross-Device
-              </h3>
-            </div>
-            <p class="text-[11px] text-slate-300 leading-relaxed line-clamp-2">
-              Générez vos étiquettes sur PC et flashez-les instantanément sur le terrain avec n'importe quel smartphone Android ou iOS.
-            </p>
-          </div>
-          <span class="text-[11px] font-semibold text-red-500 group-hover:underline inline-flex items-center gap-1">En savoir plus &rarr;</span>
-        </div>
-
-        <div onclick="openFeatureModal('compliance')" class="bg-slate-950 p-4 rounded-2xl border border-slate-800 shadow-lg hover:shadow-red-500/10 hover:border-red-500/50 transition-all space-y-2.5 group cursor-pointer relative overflow-hidden flex flex-col justify-between">
-          <div>
-            <div class="flex items-center gap-2.5 mb-1.5">
-              <div class="w-8 h-8 rounded-lg bg-red-500/10 text-red-500 flex items-center justify-center font-bold group-hover:bg-red-600 group-hover:text-white transition-colors shrink-0">
-                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-              </div>
-              <h3 class="font-bold text-white text-xs md:text-sm group-hover:text-red-400 transition-colors">
-                Contrôle &amp; Validation Réglementaire
-              </h3>
-            </div>
-            <p class="text-[11px] text-slate-300 leading-relaxed line-clamp-2">
-              Mettez à jour le statut des extincteurs en un seul clic lors de vos visites et calculez automatiquement les échéances.
-            </p>
-          </div>
-          <span class="text-[11px] font-semibold text-red-500 group-hover:underline inline-flex items-center gap-1">En savoir plus &rarr;</span>
-        </div>
-
       </div>
 
     </div>
@@ -627,7 +471,7 @@
       </div>
 
       <p class="text-xs text-slate-500">
-        Connectez-vous en <strong>Admin</strong> (accès à toutes les entreprises) ou avec un compte <strong>Technicien</strong> (accès restreint au parc de son entreprise).
+        Connectez-vous en <strong>Admin</strong> (accès à toutes les entreprises) ou avec un compte <strong>Technicien</strong> (accès restreint aux sites qui lui sont affectés).
       </p>
 
       <form onsubmit="handleLoginSubmit(event)" class="space-y-3">
@@ -650,21 +494,49 @@
     </div>
   </div>
 
-  <!-- MODALE GESTION DES COMPTES TECHNICIENS (RÉSERVÉ ADMIN) -->
+  <!-- MODALE GESTION DES COMPTES TECHNICIENS MULTI-SITES -->
   <div id="accounts-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-xl space-y-5 max-h-[90vh] overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-xl space-y-5 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <div>
-          <h3 class="font-bold text-slate-900">Comptes Techniciens par Entreprise</h3>
-          <p class="text-[11px] text-slate-400">Chaque technicien ne voit et ne gère que le parc de son entreprise assignée.</p>
+          <h3 class="font-bold text-slate-900">Comptes Techniciens &amp; Affectation Multi-Sites</h3>
+          <p class="text-[11px] text-slate-500">Affectez un ou plusieurs sites/entreprises à chaque technicien et modifiez ses affectations à tout moment.</p>
         </div>
         <button type="button" onclick="closeAccountsModal()" class="text-slate-400 hover:text-slate-600">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
 
-      <div id="tech-accounts-list" class="space-y-2 max-h-56 overflow-y-auto pr-1">
+      <div id="tech-accounts-list" class="space-y-2 max-h-60 overflow-y-auto pr-1">
         <!-- Dynamique -->
+      </div>
+
+      <!-- Panneau d'édition d'un technicien existant -->
+      <div id="edit-tech-panel" class="hidden p-4 rounded-2xl border border-amber-200 bg-amber-50/60 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-amber-800">Modification affectation sites</span>
+            <h4 id="edit-tech-title" class="text-xs font-black text-slate-900">Technicien</h4>
+          </div>
+          <button type="button" onclick="cancelEditTechAccount()" class="text-[11px] font-semibold text-slate-600 hover:text-slate-900">
+            Fermer
+          </button>
+        </div>
+        <input type="hidden" id="edit-tech-id">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Sites / Entreprises affectés (cochez pour ajouter ou retirer)</label>
+          <div id="edit-tech-sites-checkboxes" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <!-- Dynamique -->
+          </div>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="cancelEditTechAccount()" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-xs">
+            Annuler
+          </button>
+          <button type="button" onclick="saveEditedTechSites()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs">
+            Enregistrer les sites affectés
+          </button>
+        </div>
       </div>
 
       <form onsubmit="handleCreateTechAccount(event)" class="pt-3 border-t border-slate-100 space-y-3">
@@ -675,10 +547,10 @@
             <input id="new-tech-name" type="text" required placeholder="Ex: Marc (Technicien Bordeaux)" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-red-500">
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Entreprise affectée *</label>
-            <select id="new-tech-company" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:border-red-500">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Sites / Entreprises affectés *</label>
+            <div id="new-tech-sites-checkboxes" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 max-h-28 overflow-y-auto">
               <!-- Dynamique -->
-            </select>
+            </div>
           </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -836,44 +708,15 @@
     </div>
   </div>
 
-  <!-- MODALE DÉTAILS FONCTIONNALITÉ -->
-  <div id="feature-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-3xl max-w-lg w-full p-6 md:p-8 shadow-2xl space-y-6 relative border border-slate-100">
-      <button type="button" onclick="closeFeatureModal()" class="absolute top-6 right-6 text-slate-400 hover:text-slate-600 bg-slate-100 p-2 rounded-full transition">
-        <i data-lucide="x" class="w-5 h-5"></i>
-      </button>
-
-      <div class="flex items-center gap-4">
-        <div id="modal-feature-icon" class="w-14 h-14 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center font-bold shadow-inner">
-          <!-- Icône dynamique -->
-        </div>
-        <div>
-          <span class="text-xs font-bold text-red-600 uppercase tracking-wider">Spécification Technique • DWWM</span>
-          <h3 id="modal-feature-title" class="text-xl font-black text-slate-900">Titre</h3>
-        </div>
-      </div>
-
-      <div id="modal-feature-content" class="text-xs md:text-sm text-slate-600 space-y-3 leading-relaxed">
-        <!-- Texte détaillé injecté dynamiquement -->
-      </div>
-
-      <div class="pt-4 border-t border-slate-100 flex justify-end">
-        <button type="button" onclick="closeFeatureModal()" class="bg-slate-900 hover:bg-slate-800 text-white font-bold px-6 py-2.5 rounded-xl text-xs transition shadow">
-          Fermer
-        </button>
-      </div>
-    </div>
-  </div>
-
   <!-- FOOTER FIXE EN BAS -->
   <footer class="bg-slate-900 text-slate-400 py-3 border-t border-slate-800 text-xs shrink-0 no-print">
     <div class="w-full px-6 md:px-10 flex flex-col md:flex-row items-center justify-between gap-2 text-center md:text-left">
       <div class="flex items-center gap-2">
         <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-        <span>SafeFire Manager — Système de Gestion Incendie</span>
+        <span>SafeFire Manager — Gestion de parc extincteurs</span>
       </div>
-      <p>Conforme aux exigences réglementaires de vérification périodique des extincteurs portatifs (Norme NF EN 3).</p>
-      <p class="text-slate-500">Projet DWWM • Session 2026</p>
+      <p>Norme NF S61-919</p>
+      <p class="text-slate-500">SafeFire</p>
     </div>
   </footer>
 

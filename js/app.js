@@ -2,8 +2,9 @@
 // SAFEFIRE MANAGER - APPLICATION PRINCIPALE
 // ==========================================
 
-const STORAGE_KEY = 'safefire_manager_data_v5';
+const STORAGE_KEY = 'safefire_manager_data_v6';
 const DUE_SOON_DAYS = 60;
+const LAN_HOST_FOR_QR = '192.168.1.124';
 
 const AGENT_BY_TYPE = {
   'Eau + Additif 6L': 'Eau pulvérisée + additif (6 Litres)',
@@ -24,6 +25,7 @@ const DEFAULT_DATA = {
       username: 'admin',
       password: 'admin123',
       role: 'admin',
+      assignedSiteIds: [],
       companyId: null
     },
     {
@@ -32,6 +34,7 @@ const DEFAULT_DATA = {
       username: 'tech.bdx',
       password: '1234',
       role: 'technicien',
+      assignedSiteIds: ['comp-1'],
       companyId: 'comp-1'
     },
     {
@@ -40,6 +43,7 @@ const DEFAULT_DATA = {
       username: 'tech.nord',
       password: '5678',
       role: 'technicien',
+      assignedSiteIds: ['comp-2'],
       companyId: 'comp-2'
     }
   ],
@@ -202,21 +206,49 @@ function normalizeExtincteur(item) {
   };
 }
 
+function getTechnicianSiteIds(acc, companies = appState?.companies || []) {
+  if (!acc || acc.role === 'admin') return [];
+  const validIds = new Set((companies || []).map((c) => c.id));
+  const rawList = Array.isArray(acc.assignedSiteIds)
+    ? acc.assignedSiteIds
+    : (acc.companyId ? [acc.companyId] : []);
+  const filtered = Array.from(new Set(rawList.filter((id) => validIds.has(id))));
+  if (filtered.length) return filtered;
+  return companies[0]?.id ? [companies[0].id] : [];
+}
+
+function canAccessCompany(companyId) {
+  if (!companyId) return false;
+  if (isAdmin()) return true;
+  const user = getCurrentUser();
+  return getTechnicianSiteIds(user).includes(companyId);
+}
+
+function getAllowedCompanies() {
+  const user = getCurrentUser();
+  if (!user || isAdmin()) return appState.companies;
+  const siteIds = getTechnicianSiteIds(user);
+  const allowed = appState.companies.filter((c) => siteIds.includes(c.id));
+  return allowed.length ? allowed : [appState.companies[0]].filter(Boolean);
+}
+
 function normalizeAccounts(accounts, companies) {
-  const validCompanyIds = new Set(companies.map((c) => c.id));
   const fallbackCompanyId = companies[0]?.id || 'comp-1';
   const baseList = Array.isArray(accounts) && accounts.length ? accounts : cloneDefaultData().accounts;
 
-  const normalized = baseList.map((acc) => ({
-    id: acc.id || createUniqueId('user'),
-    name: acc.name || acc.username || 'Utilisateur',
-    username: String(acc.username || '').trim(),
-    password: String(acc.password || ''),
-    role: acc.role === 'admin' ? 'admin' : 'technicien',
-    companyId: acc.role === 'admin'
-      ? null
-      : (validCompanyIds.has(acc.companyId) ? acc.companyId : fallbackCompanyId)
-  }));
+  const normalized = baseList.map((acc) => {
+    const role = acc.role === 'admin' ? 'admin' : 'technicien';
+    const assignedSiteIds = role === 'admin' ? [] : getTechnicianSiteIds(acc, companies);
+    return {
+      id: acc.id || createUniqueId('user'),
+      name: acc.name || acc.username || 'Utilisateur',
+      username: String(acc.username || '').trim(),
+      password: String(acc.password || ''),
+      role,
+      assignedSiteIds,
+      companyId: role === 'admin' ? null : (assignedSiteIds[0] || fallbackCompanyId)
+    };
+  });
 
   if (!normalized.some((a) => a.role === 'admin')) {
     normalized.unshift(cloneDefaultData().accounts[0]);
@@ -420,9 +452,10 @@ function loadState() {
     const currentUser = accounts.find((a) => a.id === currentUserId) || accounts[0];
     const validFilters = ['all', 'due_soon', 'urgent', 'verifier', 'conforme'];
 
+    const techSites = currentUser.role === 'technicien' ? getTechnicianSiteIds(currentUser, companies) : [];
     const activeCompanyId =
-      currentUser.role === 'technicien' && currentUser.companyId
-        ? currentUser.companyId
+      currentUser.role === 'technicien'
+        ? (techSites.includes(parsed.activeCompanyId) ? parsed.activeCompanyId : (techSites[0] || companies[0].id))
         : (companies.some((c) => c.id === parsed.activeCompanyId) ? parsed.activeCompanyId : companies[0].id);
 
     const normalizedState = {
@@ -463,12 +496,14 @@ function isAdmin() {
 function enforceUserScope() {
   const user = getCurrentUser();
   if (!user) return;
-  if (user.role === 'technicien' && user.companyId) {
-    const exists = appState.companies.some((c) => c.id === user.companyId);
-    if (exists) {
-      appState.activeCompanyId = user.companyId;
-      appState.roleView = 'technicien';
+  if (user.role === 'technicien') {
+    const allowedIds = getTechnicianSiteIds(user);
+    if (!allowedIds.includes(appState.activeCompanyId)) {
+      appState.activeCompanyId = allowedIds[0] || appState.companies[0]?.id || 'comp-1';
     }
+    user.assignedSiteIds = allowedIds;
+    user.companyId = allowedIds[0] || null;
+    appState.roleView = 'technicien';
   }
 }
 
@@ -529,6 +564,14 @@ function isDueSoon(ext) {
   return days !== null && days <= DUE_SOON_DAYS;
 }
 
+function getEffectiveStatus(ext) {
+  if (!ext) return 'conforme';
+  if (ext.statut === 'urgent') return 'urgent';
+  const days = getDaysUntilDue(ext.nextCheck);
+  if (days !== null && days < 0) return 'urgent';
+  return ext.statut || 'conforme';
+}
+
 function syncAgentWithType() {
   const typeEl = document.getElementById('new-type');
   const agentEl = document.getElementById('new-agent');
@@ -539,7 +582,7 @@ function syncAgentWithType() {
 }
 
 // ==========================================
-// CONNEXION & COMPTES TECHNICIENS PAR ENTREPRISE
+// CONNEXION & COMPTES TECHNICIENS MULTI-SITES
 // ==========================================
 
 function openLoginModal() {
@@ -557,8 +600,9 @@ function loginAsAccount(accountId) {
   if (!acc) return;
 
   appState.currentUserId = acc.id;
-  if (acc.role === 'technicien' && acc.companyId) {
-    appState.activeCompanyId = acc.companyId;
+  if (acc.role === 'technicien') {
+    const sites = getTechnicianSiteIds(acc);
+    appState.activeCompanyId = sites[0] || appState.companies[0]?.id || 'comp-1';
     appState.roleView = 'technicien';
   } else {
     appState.roleView = 'patron';
@@ -598,12 +642,15 @@ function renderLoginQuickAccounts() {
     <div class="space-y-1.5 max-h-40 overflow-y-auto">
       ${appState.accounts
         .map((acc) => {
-          const comp = appState.companies.find((c) => c.id === acc.companyId);
           const isCurrent = acc.id === appState.currentUserId;
+          const siteIds = getTechnicianSiteIds(acc);
+          const siteNames = appState.companies
+            .filter((c) => siteIds.includes(c.id))
+            .map((c) => c.name);
           const scopeLabel =
             acc.role === 'admin'
               ? 'Admin • Toutes les entreprises'
-              : `Technicien • ${comp ? comp.name : 'Entreprise assignée'}`;
+              : `Technicien • ${siteNames.length ? siteNames.join(', ') : 'Site assigné'}`;
 
           return `
             <button type="button" onclick="loginAsAccount('${escapeAttr(acc.id)}')" class="w-full text-left p-2.5 rounded-xl border transition flex items-center justify-between gap-2 ${
@@ -635,15 +682,88 @@ function openAccountsModal() {
 }
 
 function closeAccountsModal() {
+  cancelEditTechAccount();
   document.getElementById('accounts-modal')?.classList.add('hidden');
 }
 
+function renderSiteCheckboxes(containerId, selectedIds = [], inputName = 'tech-site') {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  const selectedSet = new Set(selectedIds);
+
+  container.innerHTML = appState.companies
+    .map((c) => {
+      const checked = selectedSet.has(c.id) ? 'checked' : '';
+      return `
+        <label class="flex items-center gap-2 p-2 rounded-xl bg-white border border-slate-200 text-xs cursor-pointer hover:border-red-300 transition">
+          <input type="checkbox" name="${escapeAttr(inputName)}" value="${escapeAttr(c.id)}" ${checked} class="rounded border-slate-300 text-red-600 focus:ring-red-500">
+          <span class="font-semibold text-slate-800 truncate">${escapeHtml(c.name)}</span>
+        </label>
+      `;
+    })
+    .join('');
+}
+
+function getCheckedSiteIds(containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) return [];
+  return Array.from(container.querySelectorAll('input[type="checkbox"]:checked')).map((el) => el.value);
+}
+
+function startEditTechAccount(accountId) {
+  if (!isAdmin()) return;
+  const acc = appState.accounts.find((a) => a.id === accountId && a.role === 'technicien');
+  if (!acc) return;
+
+  const panel = document.getElementById('edit-tech-panel');
+  const titleEl = document.getElementById('edit-tech-title');
+  const idInput = document.getElementById('edit-tech-id');
+  if (!panel || !titleEl || !idInput) return;
+
+  idInput.value = acc.id;
+  titleEl.textContent = `${acc.name} (${acc.username})`;
+  renderSiteCheckboxes('edit-tech-sites-checkboxes', getTechnicianSiteIds(acc), 'edit-tech-site');
+  panel.classList.remove('hidden');
+}
+
+function cancelEditTechAccount() {
+  const panel = document.getElementById('edit-tech-panel');
+  const idInput = document.getElementById('edit-tech-id');
+  if (idInput) idInput.value = '';
+  if (panel) panel.classList.add('hidden');
+}
+
+function saveEditedTechSites() {
+  if (!isAdmin()) return;
+  const accId = document.getElementById('edit-tech-id')?.value || '';
+  const acc = appState.accounts.find((a) => a.id === accId && a.role === 'technicien');
+  if (!acc) return;
+
+  const selectedIds = getCheckedSiteIds('edit-tech-sites-checkboxes');
+  if (!selectedIds.length) {
+    alert('Sélectionnez au moins un site/entreprise pour ce technicien.');
+    return;
+  }
+
+  acc.assignedSiteIds = selectedIds;
+  acc.companyId = selectedIds[0];
+  cancelEditTechAccount();
+  saveState();
+  renderAccountsModal();
+}
+
 function renderAccountsModal() {
-  const select = document.getElementById('new-tech-company');
-  if (select) {
-    select.innerHTML = appState.companies
-      .map((c) => `<option value="${escapeAttr(c.id)}">${escapeHtml(c.name)}</option>`)
-      .join('');
+  const defaultFirstId = appState.companies[0]?.id ? [appState.companies[0].id] : [];
+  renderSiteCheckboxes('new-tech-sites-checkboxes', defaultFirstId, 'new-tech-site');
+
+  const activeEditId = document.getElementById('edit-tech-id')?.value || '';
+  if (activeEditId) {
+    const stillExists = appState.accounts.some((a) => a.id === activeEditId && a.role === 'technicien');
+    if (stillExists) {
+      startEditTechAccount(activeEditId);
+    } else {
+      cancelEditTechAccount();
+    }
   }
 
   const list = document.getElementById('tech-accounts-list');
@@ -657,21 +777,31 @@ function renderAccountsModal() {
 
   list.innerHTML = techAccounts
     .map((acc) => {
-      const comp = appState.companies.find((c) => c.id === acc.companyId);
+      const siteIds = getTechnicianSiteIds(acc);
+      const siteNames = appState.companies
+        .filter((c) => siteIds.includes(c.id))
+        .map((c) => c.name);
+      const sitesLabel = siteNames.length ? siteNames.join(' • ') : 'Non assignée';
+
       return `
         <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-3 text-xs">
-          <div>
+          <div class="min-w-0">
             <div class="font-bold text-slate-900">${escapeHtml(acc.name)}</div>
             <div class="text-[11px] text-slate-500">
               Identifiant : <strong>${escapeHtml(acc.username)}</strong> • Code : <code class="font-mono">${escapeHtml(acc.password)}</code>
             </div>
             <div class="text-[11px] font-semibold text-red-600 mt-0.5">
-              Entreprise : ${escapeHtml(comp ? comp.name : 'Non assignée')}
+              Sites affectés (${siteNames.length}) : ${escapeHtml(sitesLabel)}
             </div>
           </div>
-          <button type="button" onclick="deleteTechAccount('${escapeAttr(acc.id)}')" class="px-2.5 py-1 rounded-lg bg-red-100 text-red-700 text-[11px] font-bold hover:bg-red-200 transition">
-            Suppr.
-          </button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="startEditTechAccount('${escapeAttr(acc.id)}')" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold hover:bg-slate-800 transition">
+              Modifier
+            </button>
+            <button type="button" onclick="deleteTechAccount('${escapeAttr(acc.id)}')" class="px-2.5 py-1 rounded-lg bg-red-100 text-red-700 text-[11px] font-bold hover:bg-red-200 transition">
+              Suppr.
+            </button>
+          </div>
         </div>
       `;
     })
@@ -686,11 +816,14 @@ function handleCreateTechAccount(event) {
   }
 
   const name = String(document.getElementById('new-tech-name')?.value || '').trim();
-  const companyId = document.getElementById('new-tech-company')?.value || '';
+  const selectedSiteIds = getCheckedSiteIds('new-tech-sites-checkboxes');
   const username = String(document.getElementById('new-tech-username')?.value || '').trim().toLowerCase();
   const password = String(document.getElementById('new-tech-password')?.value || '').trim();
 
-  if (!name || !companyId || !username || !password) return;
+  if (!name || !selectedSiteIds.length || !username || !password) {
+    alert('Renseignez tous les champs et sélectionnez au moins un site/entreprise.');
+    return;
+  }
 
   if (appState.accounts.some((a) => String(a.username).toLowerCase() === username)) {
     alert('Cet identifiant est déjà utilisé.');
@@ -703,7 +836,8 @@ function handleCreateTechAccount(event) {
     username,
     password,
     role: 'technicien',
-    companyId
+    assignedSiteIds: selectedSiteIds,
+    companyId: selectedSiteIds[0]
   });
 
   event.target.reset();
@@ -734,7 +868,8 @@ function renderSessionBar() {
       badgeEl.textContent = 'Admin • Accès complet (toutes entreprises)';
       badgeEl.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-red-600/20 text-red-400 border border-red-500/30';
     } else {
-      badgeEl.textContent = `Technicien • Parc : ${company ? company.name : 'Entreprise assignée'}`;
+      const countSites = getTechnicianSiteIds(user).length;
+      badgeEl.textContent = `Technicien • ${countSites} site(s) • Actif : ${company ? company.name : 'Entreprise assignée'}`;
       badgeEl.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
     }
   }
@@ -788,7 +923,7 @@ function exportCompanyCsv() {
     lines.push(
       [
         ext.ref,
-        ext.statut,
+        getEffectiveStatus(ext),
         ext.type,
         ext.agent || ext.type,
         ext.emplacement,
@@ -804,7 +939,7 @@ function exportCompanyCsv() {
     );
   });
 
-  const csvContent = `﻿${lines.join('\n')}`;
+  const csvContent = `\uFEFF${lines.join('\n')}`;
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
 
@@ -865,9 +1000,12 @@ function renderRoleView() {
   }
 
   if (compBarSub) {
+    const allowedCount = getAllowedCompanies().length;
     compBarSub.textContent = adminUser
       ? 'Sélectionnez le parc à auditer ou gérez vos sites'
-      : 'Votre compte technicien est affecté uniquement à cette entreprise';
+      : (allowedCount > 1
+        ? `Vous êtes affecté à ${allowedCount} sites : choisissez le site actif`
+        : 'Votre compte technicien est affecté à ce site');
   }
 
   if (badge) {
@@ -879,13 +1017,13 @@ function renderRoleView() {
 
   if (title) {
     title.textContent = !adminUser
-      ? 'Gestion du Parc & Contrôle Terrain (Entreprise assignée)'
+      ? 'Gestion du Parc & Contrôle Terrain (Sites affectés)'
       : (isTech ? 'Intervention Terrain, Scan & Mise à Jour' : 'Pilotage & Conformité Multi-Sites');
   }
 
   if (subtitle) {
     subtitle.textContent = !adminUser
-      ? 'Ajoutez un extincteur (photo temp., galerie ou caméra), modifiez ou validez les contrôles de votre entreprise.'
+      ? 'Ajoutez un extincteur (photo temp., galerie ou caméra), modifiez ou validez les contrôles de vos sites.'
       : (isTech
         ? 'Accédez rapidement aux fiches, lisez l’historique des commentaires et mettez à jour le statut sur place.'
         : 'Visualisez les urgences, échéances proches et coordonnées clients en un coup d’œil.');
@@ -1095,7 +1233,7 @@ function switchTab(tabName) {
 }
 
 // ==========================================
-// RENDU GLOBAL
+// RENDU GLOBAL & RÉSUMÉ ACCUEIL
 // ==========================================
 
 function renderAll() {
@@ -1118,26 +1256,30 @@ function renderAll() {
   if (window.lucide) lucide.createIcons();
 }
 
-function renderHomeStats() {
-  const user = getCurrentUser();
-  const visibleCompanies = isAdmin()
-    ? appState.companies
-    : appState.companies.filter((c) => c.id === user.companyId);
+function openCompanyDashboard(companyId) {
+  if (!companyId || !canAccessCompany(companyId)) return;
+  appState.activeCompanyId = companyId;
+  saveState();
+  switchTab('dashboard');
+}
 
+function renderHomeStats() {
+  const visibleCompanies = getAllowedCompanies();
+  const visibleIds = new Set(visibleCompanies.map((c) => c.id));
   const visibleExtincteurs = isAdmin()
     ? appState.extincteurs
-    : appState.extincteurs.filter((e) => e.companyId === user.companyId);
+    : appState.extincteurs.filter((e) => visibleIds.has(e.companyId));
 
   const total = visibleExtincteurs.length;
   const companiesCount = visibleCompanies.length;
-  const conformes = visibleExtincteurs.filter((e) => e.statut === 'conforme').length;
-  const alertes = visibleExtincteurs.filter((e) => e.statut !== 'conforme').length;
+  const conformes = visibleExtincteurs.filter((e) => getEffectiveStatus(e) === 'conforme').length;
+  const alertes = visibleExtincteurs.filter((e) => getEffectiveStatus(e) !== 'conforme').length;
 
   const scopeTitle = document.getElementById('home-stats-scope-title');
   if (scopeTitle) {
-    scopeTitle.innerHTML = isAdmin()
-      ? `<i data-lucide="bar-chart-3" class="w-3.5 h-3.5 text-red-500"></i> Situation Globale du Parc`
-      : `<i data-lucide="bar-chart-3" class="w-3.5 h-3.5 text-red-500"></i> Parc : ${escapeHtml(visibleCompanies[0]?.name || 'Mon site')}`;
+    scopeTitle.textContent = isAdmin()
+      ? 'Résumé Global • Toutes Entreprises'
+      : `Résumé • ${companiesCount} site(s) affecté(s)`;
   }
 
   const elTotal = document.getElementById('home-stat-total');
@@ -1153,7 +1295,102 @@ function renderHomeStats() {
 
   if (elLastCheck) {
     const dates = visibleExtincteurs.map((e) => e.lastCheck).filter(Boolean).sort();
-    elLastCheck.textContent = dates.length ? formatDateFR(dates[dates.length - 1]) : 'Aucun contrôle';
+    elLastCheck.textContent = dates.length ? formatDateFR(dates[dates.length - 1]) : 'Aucun';
+  }
+
+  const sitesBox = document.getElementById('home-sites-summary');
+  if (sitesBox) {
+    sitesBox.innerHTML = visibleCompanies
+      .map((c) => {
+        const siteExt = visibleExtincteurs.filter((e) => e.companyId === c.id);
+        const siteUrgent = siteExt.filter((e) => getEffectiveStatus(e) === 'urgent').length;
+        const siteVerify = siteExt.filter((e) => getEffectiveStatus(e) === 'verifier').length;
+        const isCurrent = c.id === appState.activeCompanyId;
+
+        return `
+          <button type="button" onclick="openCompanyDashboard('${escapeAttr(c.id)}')" class="w-full text-left p-3 rounded-xl border transition flex items-center justify-between gap-3 ${
+            isCurrent ? 'bg-slate-900 border-red-500/40' : 'bg-slate-900/60 border-slate-800 hover:border-slate-700'
+          }">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-white truncate">${escapeHtml(c.name)}</div>
+              <div class="text-[11px] text-slate-400 truncate">${escapeHtml(c.address || 'Adresse non renseignée')}</div>
+            </div>
+            <div class="text-right shrink-0 text-[11px]">
+              <span class="font-bold text-slate-200 block">${siteExt.length} appareil(s)</span>
+              <span class="text-[10px] ${siteUrgent ? 'text-red-400 font-bold' : siteVerify ? 'text-amber-400 font-semibold' : 'text-emerald-400'}">
+                ${siteUrgent ? `${siteUrgent} urgent(s)` : siteVerify ? `${siteVerify} à vérifier` : 'OK'}
+              </span>
+            </div>
+          </button>
+        `;
+      })
+      .join('');
+  }
+
+  const alertsBox = document.getElementById('home-alerts-summary');
+  if (alertsBox) {
+    const rank = { urgent: 0, verifier: 1, conforme: 2 };
+    const flagged = visibleExtincteurs
+      .filter((e) => getEffectiveStatus(e) !== 'conforme' || isDueSoon(e))
+      .sort((a, b) => (rank[getEffectiveStatus(a)] ?? 9) - (rank[getEffectiveStatus(b)] ?? 9));
+
+    if (!flagged.length) {
+      alertsBox.innerHTML = `<div class="p-4 rounded-xl bg-slate-900/60 border border-slate-800 text-xs text-emerald-400">Tous les équipements visibles sont conformes sans échéance proche.</div>`;
+    } else {
+      alertsBox.innerHTML = flagged
+        .map((ext) => {
+          const comp = appState.companies.find((c) => c.id === ext.companyId);
+          const effectiveStatus = getEffectiveStatus(ext);
+          return `
+            <button type="button" onclick="openExtincteurDetail('${escapeAttr(ext.id)}')" class="w-full text-left p-3 rounded-xl bg-slate-900/60 hover:bg-slate-900 border border-slate-800 hover:border-slate-700 transition flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-mono text-xs font-bold text-red-400">${escapeHtml(ext.ref)}</span>
+                  <span class="text-xs font-bold text-white truncate">${escapeHtml(ext.emplacement)}</span>
+                </div>
+                <div class="text-[11px] text-slate-400 truncate">
+                  ${escapeHtml(comp?.name || '')} • ${escapeHtml(ext.type)} • Échéance : ${formatDateFR(ext.nextCheck)}
+                </div>
+              </div>
+              <div class="shrink-0">
+                ${getStatusBadge(effectiveStatus)}
+              </div>
+            </button>
+          `;
+        })
+        .join('');
+    }
+  }
+
+  const commentsBox = document.getElementById('home-comments-summary');
+  if (commentsBox) {
+    const recentComments = [];
+    visibleExtincteurs.forEach((ext) => {
+      (ext.comments || []).forEach((cmt) => {
+        recentComments.push({ ext, cmt });
+      });
+    });
+    recentComments.sort((a, b) => String(b.cmt.date || '').localeCompare(String(a.cmt.date || '')));
+    const topThree = recentComments.slice(0, 3);
+
+    if (!topThree.length) {
+      commentsBox.innerHTML = `<div class="col-span-full text-xs text-slate-500 italic">Aucun commentaire enregistré.</div>`;
+    } else {
+      commentsBox.innerHTML = topThree
+        .map(
+          ({ ext, cmt }) => `
+          <button type="button" onclick="openExtincteurDetail('${escapeAttr(ext.id)}')" class="text-left p-3 rounded-xl bg-slate-900/60 hover:bg-slate-900 border border-slate-800 hover:border-slate-700 transition space-y-1">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="font-mono font-bold text-red-400">${escapeHtml(ext.ref)}</span>
+              <span class="text-slate-500">${formatDateFR(cmt.date)}</span>
+            </div>
+            <p class="text-xs text-slate-200 line-clamp-2">${escapeHtml(cmt.text)}</p>
+            <span class="block text-[10px] text-slate-500 truncate">${escapeHtml(cmt.author || 'Technicien')} • ${escapeHtml(ext.emplacement)}</span>
+          </button>
+        `
+        )
+        .join('');
+    }
   }
 }
 
@@ -1162,10 +1399,7 @@ function renderCompanySelectors() {
   const printSelect = document.getElementById('print-company-selector');
   const subtitle = document.getElementById('add-ext-subtitle');
 
-  const user = getCurrentUser();
-  const allowedCompanies = isAdmin()
-    ? appState.companies
-    : appState.companies.filter((c) => c.id === user.companyId);
+  const allowedCompanies = getAllowedCompanies();
 
   const activeCompany = allowedCompanies.find((c) => c.id === appState.activeCompanyId) || allowedCompanies[0];
   if (activeCompany) {
@@ -1179,11 +1413,11 @@ function renderCompanySelectors() {
 
   if (dashSelect) {
     dashSelect.innerHTML = optionsHtml;
-    dashSelect.disabled = !isAdmin();
+    dashSelect.disabled = allowedCompanies.length <= 1;
   }
   if (printSelect) {
     printSelect.innerHTML = optionsHtml;
-    printSelect.disabled = !isAdmin();
+    printSelect.disabled = allowedCompanies.length <= 1;
   }
 }
 
@@ -1229,9 +1463,9 @@ function renderActiveCompanyDetails() {
 function renderDashboardStats() {
   const items = appState.extincteurs.filter((e) => e.companyId === appState.activeCompanyId);
   const total = items.length;
-  const conforme = items.filter((e) => e.statut === 'conforme').length;
-  const verifier = items.filter((e) => e.statut === 'verifier').length;
-  const urgent = items.filter((e) => e.statut === 'urgent').length;
+  const conforme = items.filter((e) => getEffectiveStatus(e) === 'conforme').length;
+  const verifier = items.filter((e) => getEffectiveStatus(e) === 'verifier').length;
+  const urgent = items.filter((e) => getEffectiveStatus(e) === 'urgent').length;
 
   const setText = (id, val) => {
     const el = document.getElementById(id);
@@ -1278,7 +1512,7 @@ function renderExtincteursTable() {
   if (appState.statusFilter === 'due_soon') {
     items = items.filter((e) => isDueSoon(e));
   } else if (appState.statusFilter !== 'all') {
-    items = items.filter((e) => e.statut === appState.statusFilter);
+    items = items.filter((e) => getEffectiveStatus(e) === appState.statusFilter);
   }
 
   if (searchTerm) {
@@ -1306,9 +1540,10 @@ function renderExtincteursTable() {
     .map((ext) => {
       const notesCount = Array.isArray(ext.comments) ? ext.comments.length : 0;
       const safeId = escapeAttr(ext.id);
+      const effectiveStatus = getEffectiveStatus(ext);
       return `
         <tr class="hover:bg-slate-50/80 transition">
-          <td class="p-4 whitespace-nowrap">${getStatusBadge(ext.statut)}</td>
+          <td class="p-4 whitespace-nowrap">${getStatusBadge(effectiveStatus)}</td>
           <td class="p-4 whitespace-nowrap">
             <button type="button" onclick="openExtincteurDetail('${safeId}')" class="font-mono font-bold text-red-600 hover:text-red-700 hover:underline cursor-pointer inline-flex items-center gap-1.5">
               <span>${escapeHtml(ext.ref)}</span>
@@ -1405,6 +1640,7 @@ function buildExtincteurDetailHtml(ext, options = {}) {
 
   const safeId = escapeAttr(ext.id);
   const safeRef = escapeAttr(ext.ref);
+  const effectiveStatus = getEffectiveStatus(ext);
 
   const companyMeta = [
     company?.address ? escapeHtml(company.address) : '',
@@ -1420,7 +1656,7 @@ function buildExtincteurDetailHtml(ext, options = {}) {
       <div>
         <div class="flex items-center gap-2 flex-wrap">
           <span class="text-xs font-mono font-bold text-red-600">${escapeHtml(ext.ref)}</span>
-          ${getStatusBadge(ext.statut)}
+          ${getStatusBadge(effectiveStatus)}
         </div>
         <h3 class="text-lg font-black text-slate-900 mt-1">${escapeHtml(ext.type)}</h3>
       </div>
@@ -1459,7 +1695,7 @@ function buildExtincteurDetailHtml(ext, options = {}) {
         <strong class="text-slate-800">${formatDateFR(ext.lastCheck)}</strong>
       </div>
       <div>
-        <span class="text-slate-400 block mb-0.5">Prochaine échéance (NF EN 3)</span>
+        <span class="text-slate-400 block mb-0.5">Prochaine échéance (NF S61-919)</span>
         <strong class="text-slate-800">${formatDateFR(ext.nextCheck)}</strong>
       </div>
     </div>
@@ -1513,7 +1749,7 @@ function buildExtincteurDetailHtml(ext, options = {}) {
 function canAccessExtincteur(ext) {
   if (!ext) return false;
   if (isAdmin()) return true;
-  return ext.companyId === getCurrentUser()?.companyId;
+  return canAccessCompany(ext.companyId);
 }
 
 function openExtincteurDetail(id) {
@@ -1623,7 +1859,8 @@ function handleAddNewExtincteur(event) {
   const emplacement = empEl.value.trim();
   if (!emplacement) return;
 
-  const targetCompanyId = isAdmin() ? appState.activeCompanyId : getCurrentUser().companyId;
+  const targetCompanyId = appState.activeCompanyId;
+  if (!canAccessCompany(targetCompanyId)) return;
   const company = appState.companies.find((c) => c.id === targetCompanyId) || appState.companies[0];
 
   const serialNumber = (serialEl?.value || '').trim() || `SN-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 8999)}`;
@@ -1754,8 +1991,8 @@ function handleDeleteExtincteur() {
 
 function changeActiveCompany(companyId) {
   if (!companyId) return;
-  if (!isAdmin() && companyId !== getCurrentUser()?.companyId) {
-    alert('Votre compte technicien est restreint à votre entreprise assignée.');
+  if (!canAccessCompany(companyId)) {
+    alert('Votre compte technicien est restreint à ses sites assignés.');
     enforceUserScope();
     renderAll();
     return;
@@ -1766,7 +2003,7 @@ function changeActiveCompany(companyId) {
 
 function changePrintCompany(companyId) {
   if (!companyId) return;
-  if (!isAdmin() && companyId !== getCurrentUser()?.companyId) {
+  if (!canAccessCompany(companyId)) {
     enforceUserScope();
     renderAll();
     return;
@@ -1919,7 +2156,14 @@ function deleteCompany(id) {
   if (!isAdmin() || appState.companies.length <= 1) return;
   appState.companies = appState.companies.filter((c) => c.id !== id);
   appState.extincteurs = appState.extincteurs.filter((e) => e.companyId !== id);
-  appState.accounts = appState.accounts.filter((a) => a.role === 'admin' || a.companyId !== id);
+  appState.accounts = normalizeAccounts(
+    appState.accounts.map((a) => {
+      if (a.role === 'admin') return a;
+      const remaining = getTechnicianSiteIds(a, appState.companies).filter((sid) => sid !== id);
+      return { ...a, assignedSiteIds: remaining, companyId: remaining[0] || null };
+    }),
+    appState.companies
+  );
 
   if (appState.activeCompanyId === id) {
     appState.activeCompanyId = appState.companies[0].id;
@@ -1933,6 +2177,23 @@ function deleteCompany(id) {
 // ==========================================
 // PLANCHE D'IMPRESSION QR CODES + PHOTO ENVIRONNEMENT
 // ==========================================
+
+function buildQrPayloadForExtincteur(ext) {
+  const ref = String(ext?.ref || '').trim();
+  const protocol = window.location.protocol;
+  const port = window.location.port ? `:${window.location.port}` : '';
+  const pathname = window.location.pathname || '/';
+
+  const host =
+    window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost'
+      ? LAN_HOST_FOR_QR
+      : window.location.hostname;
+
+  if (protocol === 'http:' || protocol === 'https:') {
+    return `${protocol}//${host}${port}${pathname}#qr=${encodeURIComponent(ref)}`;
+  }
+  return ref;
+}
 
 function renderPrintGrid() {
   const grid = document.getElementById('print-qr-grid');
@@ -2008,7 +2269,7 @@ function renderPrintGrid() {
 
     if (window.QRCode) {
       new QRCode(qrBox, {
-        text: ext.ref,
+        text: buildQrPayloadForExtincteur(ext),
         width: 76,
         height: 76,
         correctLevel: QRCode.CorrectLevel.M
@@ -2021,10 +2282,34 @@ function renderPrintGrid() {
 // SCANNER QR & RACCOURCIS TECHNICIEN
 // ==========================================
 
+function extractExtincteurRef(rawValue) {
+  const cleaned = String(rawValue || '').trim();
+  if (!cleaned) return '';
+
+  const hashQrMatch = cleaned.match(/[#?&]qr=([^&#]+)/i);
+  if (hashQrMatch && hashQrMatch[1]) {
+    return decodeURIComponent(hashQrMatch[1]).trim();
+  }
+
+  try {
+    const url = new URL(cleaned);
+    const paramQr = url.searchParams.get('qr');
+    if (paramQr) return paramQr.trim();
+    if (url.hash) {
+      const m = url.hash.match(/qr=([^&]+)/i);
+      if (m && m[1]) return decodeURIComponent(m[1]).trim();
+    }
+  } catch (_) {
+    // Ce n'est pas une URL, on garde la chaîne brute
+  }
+
+  return cleaned;
+}
+
 function changeScanCompany(companyId) {
   if (!companyId) return;
-  if (!isAdmin() && companyId !== getCurrentUser()?.companyId) {
-    alert('Votre compte technicien est restreint à votre entreprise assignée.');
+  if (!canAccessCompany(companyId)) {
+    alert('Votre compte technicien est restreint à ses sites assignés.');
     enforceUserScope();
     renderAll();
     return;
@@ -2043,10 +2328,7 @@ function changeScanCompany(companyId) {
 }
 
 function renderScanSection() {
-  const user = getCurrentUser();
-  const allowedCompanies = isAdmin()
-    ? appState.companies
-    : appState.companies.filter((c) => c.id === user?.companyId);
+  const allowedCompanies = getAllowedCompanies();
 
   const company =
     allowedCompanies.find((c) => c.id === appState.activeCompanyId) || allowedCompanies[0];
@@ -2058,7 +2340,7 @@ function renderScanSection() {
   const shortcutsEl = document.getElementById('scan-quick-shortcuts');
 
   if (infoEl && company) {
-    if (isAdmin()) {
+    if (allowedCompanies.length > 1) {
       infoEl.innerHTML = `
         <div class="flex flex-wrap items-center gap-2">
           <span>Parc actif :</span>
@@ -2085,7 +2367,7 @@ function renderScanSection() {
     .filter((e) => e.companyId === appState.activeCompanyId)
     .sort((a, b) => {
       const rank = { urgent: 0, verifier: 1, conforme: 2 };
-      return (rank[a.statut] ?? 9) - (rank[b.statut] ?? 9);
+      return (rank[getEffectiveStatus(a)] ?? 9) - (rank[getEffectiveStatus(b)] ?? 9);
     });
 
   if (!items.length) {
@@ -2095,10 +2377,11 @@ function renderScanSection() {
 
   shortcutsEl.innerHTML = items
     .map((ext) => {
+      const st = getEffectiveStatus(ext);
       const dotColor =
-        ext.statut === 'urgent'
+        st === 'urgent'
           ? 'bg-red-500'
-          : ext.statut === 'verifier'
+          : st === 'verifier'
           ? 'bg-amber-500'
           : 'bg-emerald-500';
       return `
@@ -2115,15 +2398,16 @@ function renderScanSection() {
 function handleManualScanLookup(event) {
   event.preventDefault();
   const input = document.getElementById('always-manual-qr-input');
-  const query = String(input?.value || '').trim().toLowerCase();
+  const query = extractExtincteurRef(input?.value || '').toLowerCase();
   if (!query) return;
 
+  const allowedIds = new Set(getAllowedCompanies().map((c) => c.id));
   const pool = isAdmin()
     ? appState.extincteurs
-    : appState.extincteurs.filter((e) => e.companyId === getCurrentUser()?.companyId);
+    : appState.extincteurs.filter((e) => allowedIds.has(e.companyId));
 
   const found =
-    pool.find((e) => String(e.ref || '').toLowerCase() === query) ||
+    pool.find((e) => String(e.ref || '').trim().toLowerCase() === query) ||
     pool.find((e) => String(e.ref || '').toLowerCase().includes(query)) ||
     pool.find((e) => String(e.serialNumber || '').toLowerCase().includes(query)) ||
     pool.find((e) => String(e.emplacement || '').toLowerCase().includes(query));
@@ -2131,11 +2415,6 @@ function handleManualScanLookup(event) {
   if (!found) {
     showScannedExtincteur(input.value.trim());
     return;
-  }
-
-  if (isAdmin() && found.companyId !== appState.activeCompanyId) {
-    appState.activeCompanyId = found.companyId;
-    saveState();
   }
 
   showScannedExtincteur(found.ref);
@@ -2203,7 +2482,7 @@ function initScanner() {
       { fps: 10, qrbox: { width: 220, height: 220 } },
       (decodedText) => {
         if (currentToken !== scannerSessionToken) return;
-        showScannedExtincteur(decodedText.trim());
+        showScannedExtincteur(String(decodedText || '').trim());
       },
       () => {}
     )
@@ -2272,12 +2551,21 @@ function showScannedExtincteur(refCode) {
   const card = document.getElementById('extincteur-detail-card');
   if (!card) return;
 
-  const ext = appState.extincteurs.find((e) => e.ref.toLowerCase() === String(refCode || '').toLowerCase());
+  const extractedRef = extractExtincteurRef(refCode);
+  const normalizedTarget = extractedRef.toLowerCase();
+
+  if (getCurrentActiveTab() !== 'scan') {
+    switchTab('scan');
+  }
+
+  const ext = appState.extincteurs.find(
+    (e) => String(e.ref || '').trim().toLowerCase() === normalizedTarget
+  );
   card.classList.remove('hidden');
 
   if (!ext) {
     card.innerHTML = `
-      <p class="text-xs font-bold text-red-600">Équipement introuvable pour la référence : ${escapeHtml(refCode)}</p>
+      <p class="text-xs font-bold text-red-600">Équipement introuvable pour la référence : ${escapeHtml(extractedRef || refCode)}</p>
     `;
     return;
   }
@@ -2289,62 +2577,25 @@ function showScannedExtincteur(refCode) {
     return;
   }
 
+  if (ext.companyId && ext.companyId !== appState.activeCompanyId) {
+    appState.activeCompanyId = ext.companyId;
+    saveState();
+    renderScanSection();
+  }
+
   card.innerHTML = buildExtincteurDetailHtml(ext, { showCloseButton: false, fromScan: true });
+  card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   if (window.lucide) lucide.createIcons();
 }
 
-// ==========================================
-// MODALE DÉTAILS FONCTIONNALITÉ (ACCUEIL)
-// ==========================================
-
-const FEATURE_DETAILS = {
-  multi: {
-    icon: 'layers',
-    title: 'Architecture Multi-Entreprises & Sites',
-    paragraphs: [
-      'Gérez plusieurs sociétés, agences ou entrepôts depuis une seule interface sans mélanger leurs équipements ni leurs échéances.',
-      'Sélectionnez instantanément le site actif dans le tableau de bord ou sur la planche d’impression QR pour auditer chaque parc avec précision.'
-    ]
-  },
-  gateway: {
-    icon: 'smartphone',
-    title: 'Passerelle PC / Mobile & Cross-Device',
-    paragraphs: [
-      'Préparez vos parcs et imprimez vos étiquettes QR depuis votre ordinateur, puis consultez et mettez à jour vos contrôles sur tablette ou smartphone.',
-      'Les données et photos compressées sont enregistrées localement dans le navigateur afin de rester accessibles rapidement à tout moment.'
-    ]
-  },
-  compliance: {
-    icon: 'check-circle-2',
-    title: 'Contrôle & Validation Réglementaire',
-    paragraphs: [
-      'Suivez l’état de chaque extincteur (Conforme, À vérifier, Urgent) ainsi que les dates de dernière visite et de prochaine échéance annuelle.',
-      'Validez un contrôle en un clic pour mettre automatiquement à jour la date de vérification et la prochaine échéance.'
-    ]
-  }
-};
-
-function openFeatureModal(key) {
-  const feature = FEATURE_DETAILS[key];
-  if (!feature) return;
-
-  const iconEl = document.getElementById('modal-feature-icon');
-  const titleEl = document.getElementById('modal-feature-title');
-  const contentEl = document.getElementById('modal-feature-content');
-  const modalEl = document.getElementById('feature-modal');
-
-  if (iconEl) iconEl.innerHTML = `<i data-lucide="${escapeAttr(feature.icon)}" class="w-7 h-7"></i>`;
-  if (titleEl) titleEl.textContent = feature.title;
-  if (contentEl) {
-    contentEl.innerHTML = feature.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('');
-  }
-
-  modalEl?.classList.remove('hidden');
-  if (window.lucide) lucide.createIcons();
-}
-
-function closeFeatureModal() {
-  document.getElementById('feature-modal')?.classList.add('hidden');
+function consumeHashQrIfPresent() {
+  const hash = String(window.location.hash || '');
+  const match = hash.match(/qr=([^&]+)/i);
+  if (!match || !match[1]) return false;
+  const ref = decodeURIComponent(match[1]).trim();
+  if (!ref) return false;
+  showScannedExtincteur(ref);
+  return true;
 }
 
 // ==========================================
@@ -2368,7 +2619,13 @@ document.addEventListener('DOMContentLoaded', () => {
   ensureIosTabStyleRule();
   renderAll();
   generateTempPhotoForNewForm();
-  switchTab('home');
+  if (!consumeHashQrIfPresent()) {
+    switchTab('home');
+  }
+});
+
+window.addEventListener('hashchange', () => {
+  consumeHashQrIfPresent();
 });
 
 window.addEventListener('pageshow', () => {
